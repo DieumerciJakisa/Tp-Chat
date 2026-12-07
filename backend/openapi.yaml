@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: TP - CHAT Attachments API
+  version: 1.0.0
+servers:
+  - url: /api
+paths:
+  /conversations/{id}/files:
+    post:
+      summary: Upload a file as a conversation message
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: X-File-Name
+          in: header
+          required: true
+          description: URL-encoded original file name
+          schema:
+            type: string
+            maxLength: 255
+        - name: X-File-Type
+          in: header
+          required: false
+          schema:
+            type: string
+            example: application/pdf
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              description: Maximum 10 MiB
+      responses:
+        '201':
+          description: File saved and published as a message
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/AttachmentMessage'
+        '400':
+          description: Invalid file body
+        '401':
+          description: Authentication required
+        '403':
+          description: User is not a conversation participant
+        '413':
+          description: File exceeds 10 MiB
+  /conversations/{id}/files/{attachmentId}:
+    get:
+      summary: Download an attachment from a conversation
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: attachmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: preview
+          in: query
+          required: false
+          description: Set to 1 to return supported preview types inline.
+          schema:
+            type: string
+            enum: ['1']
+      responses:
+        '200':
+          description: File bytes. Preview mode returns supported types inline; otherwise the response is an attachment.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Authentication required
+        '404':
+          description: Attachment is missing or unavailable to this user
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: realtime_chat.sid
+  schemas:
+    AttachmentMessage:
+      type: object
+      required: [id, conversationId, senderId, senderUsername, content, sentAt, isRead, deliveryStatus, attachment]
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        senderId:
+          type: integer
+        senderUsername:
+          type: string
+        content:
+          type: string
+          example: ''
+        sentAt:
+          type: string
+        isRead:
+          type: boolean
+        deliveryStatus:
+          type: string
+          enum: [sent, delivered, read]
+        attachment:
+          type: object
+          required: [id, name, mimeType, size]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            mimeType:
+              type: string
+            size:
+              type: integer
+              minimum: 0
